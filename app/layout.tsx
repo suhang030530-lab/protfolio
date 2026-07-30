@@ -1,45 +1,35 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import "./globals.css";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ??
-    requestHeaders.get("host") ??
-    "localhost:3000";
-  const protocol =
-    requestHeaders.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") ? "http" : "https");
-  const imageUrl = `${protocol}://${host}/og.png`;
-  const title = "Hang Su | Social Media & Content Marketing";
-  const description =
-    "Portfolio of Hang Su, a social media and content marketer connecting audience insight, creative execution, and measurable growth.";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-  return {
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      type: "website",
-      images: [
-        {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: "Hang Su — Social Media & Content Marketing",
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [imageUrl],
-    },
-  };
-}
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: "Hang Su | Social Media & Content Marketing",
+  description:
+    "Marketing portfolio of Hang Su, featuring social media, content marketing, audience growth and marketing analytics work across China and the UK.",
+  openGraph: {
+    title: "Hang Su | Marketing Portfolio",
+    description:
+      "Social media, content marketing, audience growth and marketing analytics across China and the UK.",
+    images: [
+      {
+        url: "/og.png",
+        width: 1732,
+        height: 909,
+        alt: "Hang Su — Marketing Portfolio",
+      },
+    ],
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Hang Su | Marketing Portfolio",
+    description:
+      "Social media, content marketing, audience growth and marketing analytics across China and the UK.",
+    images: ["/og.png"],
+  },
+};
 
 export default function RootLayout({
   children,

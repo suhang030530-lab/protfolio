@@ -1,110 +1,329 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import {
   about,
   ageSegments,
   analyticsMetrics,
   contentWorkflow,
+  folioSpreads,
+  growthProjects,
   highlights,
   navigation,
   profile,
   projectOverview,
   rolloutScenarios,
+  ukecCards,
   wuyuGallery,
   wuyuResults,
 } from "./portfolio-data";
 
+const floatingChapters = [
+  { id: "wuyu-forest", number: "01", title: "Wuyu Forest" },
+  { id: "ukec", number: "02", title: "UKEC" },
+  { id: "growth", number: "03", title: "Content & Growth" },
+  { id: "analytics", number: "04", title: "Marketing Analytics" },
+];
+
+function FolioBook() {
+  const [openedPages, setOpenedPages] = useState<number[]>([]);
+  const finished = openedPages.length === folioSpreads.length;
+  const pageBursts = [
+    { x: "-31vw", y: "-30vh", z: "260px", rx: "-38deg", ry: "-56deg", rz: "-28deg" },
+    { x: "29vw", y: "-25vh", z: "180px", rx: "34deg", ry: "48deg", rz: "31deg" },
+    { x: "-27vw", y: "33vh", z: "320px", rx: "42deg", ry: "-37deg", rz: "24deg" },
+    { x: "34vw", y: "29vh", z: "220px", rx: "-31deg", ry: "61deg", rz: "-35deg" },
+  ];
+
+  const togglePage = (index: number) => {
+    setOpenedPages((current) =>
+      current.includes(index)
+        ? current.filter((page) => page !== index)
+        : [...current, index],
+    );
+  };
+
+  return (
+    <div className="folio-wrap">
+      <div className="folio-meta">
+        <span>Personal archive · click the page</span>
+        <span>
+          {String(openedPages.length).padStart(2, "0")} /{" "}
+          {String(folioSpreads.length).padStart(2, "0")}
+        </span>
+      </div>
+
+      <div className={`folio-book ${openedPages.length ? "book-open" : ""}`}>
+        {folioSpreads.map((spread, index) => {
+          const burst = pageBursts[index % pageBursts.length];
+
+          return (
+            <button
+              className={`folio-sheet ${
+                openedPages.includes(index) ? "is-open" : ""
+              }`}
+              style={
+                {
+                  "--i": index,
+                  "--burst-x": burst.x,
+                  "--burst-y": burst.y,
+                  "--burst-z": burst.z,
+                  "--burst-rx": burst.rx,
+                  "--burst-ry": burst.ry,
+                  "--burst-rz": burst.rz,
+                } as React.CSSProperties
+              }
+              type="button"
+              onClick={() => togglePage(index)}
+              aria-label={`Turn personal archive page ${index + 1}`}
+              aria-pressed={openedPages.includes(index)}
+              key={spread[0].src}
+            >
+              <span className="folio-face folio-front">
+                <img src={spread[0].src} alt={spread[0].alt} />
+                <small>
+                  <span>{spread[0].place}</span>
+                  <span>{spread[0].index}</span>
+                </small>
+              </span>
+              <span className="folio-face folio-back">
+                <img src={spread[1].src} alt={spread[1].alt} />
+                <small>
+                  <span>{spread[1].place}</span>
+                  <span>{spread[1].index}</span>
+                </small>
+              </span>
+            </button>
+          );
+        })}
+        <span className="book-edge" aria-hidden="true" />
+      </div>
+
+      <div className="folio-controls" aria-live="polite">
+        <p>{finished ? "Archive complete" : "A small side note, not the headline."}</p>
+        <button
+          type="button"
+          onClick={() => setOpenedPages([])}
+          disabled={!openedPages.length}
+        >
+          Reset book ↺
+        </button>
+      </div>
+
+      <a
+        className={`scroll-cue ${finished ? "is-visible" : ""}`}
+        href="#about"
+        aria-hidden={!finished}
+        tabIndex={finished ? 0 : -1}
+      >
+        <span>Continue into the work</span>
+        <i aria-hidden="true">↓</i>
+      </a>
+    </div>
+  );
+}
+
+function FloatingChapter({
+  chapter,
+}: {
+  chapter: (typeof floatingChapters)[number] | null;
+}) {
+  return (
+    <div
+      className={`floating-chapter ${chapter ? "is-visible" : ""}`}
+      aria-hidden="true"
+    >
+      <span>{chapter?.number ?? "00"}</span>
+      <strong>{chapter?.title ?? ""}</strong>
+    </div>
+  );
+}
+
+function FlipCard({
+  card,
+  isFlipped,
+  onFlip,
+}: {
+  card: (typeof ukecCards)[number];
+  isFlipped: boolean;
+  onFlip: () => void;
+}) {
+  return (
+    <button
+      className={`insight-card ${isFlipped ? "is-flipped" : ""}`}
+      type="button"
+      onClick={onFlip}
+      aria-pressed={isFlipped}
+    >
+      <span className="insight-card-inner">
+        <span className="insight-face insight-front">
+          <small>{card.number} / Audience friction</small>
+          <strong>{card.front}</strong>
+          <em>Click to reveal the response ↗</em>
+        </span>
+        <span className="insight-face insight-back">
+          <small>{card.number} / Marketing response</small>
+          <strong>{card.back}</strong>
+          <em>Click to turn back ↙</em>
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export default function Home() {
+  const [flippedCards, setFlippedCards] = useState<number[]>([]);
+  const [activeChapter, setActiveChapter] = useState<
+    (typeof floatingChapters)[number] | null
+  >(null);
+  const heroRef = useRef<HTMLElement>(null);
+
+  const toggleCard = (index: number) => {
+    setFlippedCards((current) =>
+      current.includes(index)
+        ? current.filter((item) => item !== index)
+        : [...current, index],
+    );
+  };
+
+  useEffect(() => {
+    let frame = 0;
+
+    const updateChapter = () => {
+      frame = 0;
+      const readingLine = window.innerHeight * 0.5;
+      const next =
+        floatingChapters.find((chapter) => {
+          const element = document.getElementById(chapter.id);
+          if (!element) return false;
+          const rect = element.getBoundingClientRect();
+          return (
+            rect.top <= window.innerHeight * -0.08 &&
+            rect.bottom >= readingLine
+          );
+        }) ?? null;
+
+      setActiveChapter((current) =>
+        current?.id === next?.id ? current : next,
+      );
+    };
+
+    const requestUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateChapter);
+    };
+
+    updateChapter();
+    window.addEventListener("scroll", requestUpdate, { passive: true });
+    window.addEventListener("resize", requestUpdate);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", requestUpdate);
+      window.removeEventListener("resize", requestUpdate);
+    };
+  }, []);
+
+  useEffect(() => {
+    let frame = 0;
+
+    const updateExplosion = () => {
+      frame = 0;
+      const hero = heroRef.current;
+      if (!hero) return;
+
+      const rect = hero.getBoundingClientRect();
+      const travel = Math.max(1, rect.height - window.innerHeight);
+      const rawProgress = Math.min(1, Math.max(0, -rect.top / travel));
+      const progress = Math.min(
+        1,
+        Math.max(0, (rawProgress - 0.16) / 0.74),
+      );
+      const fade = Math.min(1, Math.max(0, (progress - 0.74) / 0.26));
+
+      hero.style.setProperty("--explode", progress.toFixed(4));
+      hero.style.setProperty("--explode-fade", fade.toFixed(4));
+      hero.classList.toggle("is-exploding", progress > 0.01);
+    };
+
+    const requestUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateExplosion);
+    };
+
+    updateExplosion();
+    window.addEventListener("scroll", requestUpdate, { passive: true });
+    window.addEventListener("resize", requestUpdate);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", requestUpdate);
+      window.removeEventListener("resize", requestUpdate);
+    };
+  }, []);
+
   return (
     <main>
       <header className="site-header">
         <a className="wordmark" href="#top" aria-label="Hang Su, back to top">
-          <span>HS</span>
-          <strong>Hang Su</strong>
+          <strong>HS</strong>
+          <span>Portfolio ’26</span>
         </a>
         <nav aria-label="Primary navigation">
           {navigation.map((item) => (
-            <a key={item.href} href={item.href}>
+            <a href={item.href} key={item.href}>
               {item.label}
             </a>
           ))}
         </nav>
-        <a className="header-cta" href="mailto:suhang0530@gmail.com">
-          Let’s talk <span aria-hidden="true">↗</span>
+        <a className="header-contact" href={`mailto:${profile.email}`}>
+          Get in touch ↗
         </a>
       </header>
+      <FloatingChapter chapter={activeChapter} />
 
-      <section className="hero section-shell" id="top">
-        <div className="hero-copy">
-          <p className="eyebrow">Social media · Content · Marketing analytics</p>
-          <h1>{profile.headline}</h1>
-          <p className="hero-intro">{profile.intro}</p>
-          <div className="hero-actions" aria-label="Portfolio shortcuts">
-            <a className="button button-dark" href="#about">
-              About me
-            </a>
-            <a className="button button-light" href="#experience">
-              Project experience
-            </a>
-            <a className="button button-text" href="#analytics">
-              Data & analytics <span aria-hidden="true">↓</span>
-            </a>
+      <section className="hero" id="top" ref={heroRef}>
+        <div className="hero-stage">
+          <div className="hero-media" aria-hidden="true">
+            <img src="/hero/rain-ripples-fingerwritten.png" alt="" />
           </div>
-        </div>
-
-        <div className="coffee-scene" aria-label="Coffee chat introduction">
-          <div className="menu-card">
-            <p>Today’s special</p>
-            <h2>Audience insight</h2>
-            <div className="menu-rule" />
-            <dl>
-              <div>
-                <dt>Served with</dt>
-                <dd>Creative execution</dd>
-              </div>
-              <div>
-                <dt>Finished with</dt>
-                <dd>Commercial impact</dd>
-              </div>
-            </dl>
-            <span className="hand-note">made by Hang ↗</span>
-          </div>
-          <div className="saucer" aria-hidden="true">
-            <div className="coffee-cup">
-              <div className="coffee" />
-              <span className="cup-handle" />
+          <div className="hero-background" aria-hidden="true" />
+          <div className="hero-type">
+            <p>Social media · Content · Analytics</p>
+            <h1>
+              <span data-text="Hang Su">Hang Su</span>
+              <em data-text="Marketing Portfolio">Marketing Portfolio</em>
+            </h1>
+            <div className="hero-intro">
+              <span>China ↔ United Kingdom</span>
+              <p>{profile.intro}</p>
             </div>
           </div>
-          <p className="table-note">A portfolio best explored with a coffee.</p>
-        </div>
-      </section>
-
-      <section className="metric-strip" aria-label="Selected results">
-        {highlights.map((item) => (
-          <div key={item.label}>
-            <strong>{item.value}</strong>
-            <span>{item.label}</span>
+          <div className="hero-book-placement">
+            <FolioBook />
           </div>
-        ))}
+          <span className="hero-side-note">Selected work · 2023—2026</span>
+        </div>
       </section>
 
-      <section className="section-shell split-section" id="about">
-        <div className="section-heading sticky-heading">
-          <p className="eyebrow">{about.kicker}</p>
-          <h2>{about.title}</h2>
-          <a className="text-link" href="/hang-su-resume.pdf" download>
-            Download résumé <span aria-hidden="true">↘</span>
-          </a>
-        </div>
-        <div className="about-content">
-          <div className="about-copy">
+      <section className="about-section" id="about">
+        <div className="section-shell">
+          <div className="about-lead">
+            <p className="section-index">02 / About</p>
+            <h2>
+              Hi 👋,
+              <br />
+              I’m Hang Su.
+            </h2>
+          </div>
+          <div className="about-body">
             {about.paragraphs.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </div>
-          <div className="about-meta">
+          <div className="about-details">
             <div>
-              <p className="meta-label">Education</p>
+              <span className="detail-label">Education</span>
               {about.education.map((item) => (
-                <article className="education-item" key={item.school}>
+                <article key={item.school}>
                   <span>{item.period}</span>
                   <h3>{item.school}</h3>
                   <p>{item.degree}</p>
@@ -112,8 +331,8 @@ export default function Home() {
               ))}
             </div>
             <div>
-              <p className="meta-label">Toolkit</p>
-              <div className="chips">
+              <span className="detail-label">Toolkit</span>
+              <div className="skill-list">
                 {about.skills.map((skill) => (
                   <span key={skill}>{skill}</span>
                 ))}
@@ -123,155 +342,193 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section-shell project-index" id="experience">
-        <div className="section-heading horizontal-heading">
-          <div>
-            <p className="eyebrow">Selected experience</p>
-            <h2>Work built around real audience moments.</h2>
-          </div>
-          <p>
-            From content planning to campaign delivery, each project connects
-            platform behaviour with a clear growth objective.
-          </p>
-        </div>
-        <div className="project-cards">
-          {projectOverview.map((project) => (
-            <a
-              className={`project-card ${project.tone}`}
-              href={project.href}
-              key={project.number}
-            >
-              <span className="project-number">{project.number}</span>
-              <div>
-                <p>{project.subtitle}</p>
-                <h3>{project.title}</h3>
-                <span>{project.description}</span>
-              </div>
-              <strong aria-hidden="true">↘</strong>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      <section className="case-study section-shell" id="wuyu-forest">
-        <div className="case-intro">
-          <div>
-            <p className="eyebrow">01 · Wuyu Forest</p>
-            <h2>Making commercial content feel native to the feed.</h2>
-          </div>
-          <div className="case-summary">
-            <p>
-              In a crowded beauty and wellness market, generic product claims
-              were easy to ignore. I helped shape content around recognisable
-              audience situations, then introduced the product as a natural
-              part of the story.
-            </p>
-            <div className="case-tags">
-              <span>RED / Xiaohongshu</span>
-              <span>Douyin</span>
-              <span>KOC / KOL</span>
-              <span>Social commerce</span>
+      <section className="work-index" id="work">
+        <div className="section-shell">
+          <div className="work-heading">
+            <div>
+              <p className="section-index">03 / Selected work</p>
+              <h2>Work built around real audience moments.</h2>
             </div>
-          </div>
-        </div>
-
-        <div className="case-results">
-          {wuyuResults.map((result) => (
-            <div key={result.label}>
-              <strong>{result.value}</strong>
-              <span>{result.label}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="campaign-block">
-          <div className="campaign-copy">
-            <p className="eyebrow">618 shopping festival</p>
-            <h3>Everyday scenarios over traditional advertising.</h3>
             <p>
-              We used shopping moments that already felt familiar on RED:
-              pharmacy browsing, a celebratory beauty haul, and credible
-              real-life product placement. This helped campaign information
-              retain an authentic, useful tone.
-            </p>
-            <p className="result-note">
-              <strong>Result:</strong> 10+ organic viral posts, including 3
-              posts above 10K likes.
+              Social commerce, student marketing, community growth and
+              experimentation — viewed through content, context and commercial
+              outcomes.
             </p>
           </div>
-          <div className="image-pair">
-            {wuyuGallery.slice(0, 2).map((image) => (
-              <figure key={image.src}>
-                <img src={image.src} alt={image.alt} />
-                <figcaption>
-                  <strong>{image.label}</strong>
-                  <span>{image.note}</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </div>
 
-        <div className="campaign-block reverse">
-          <div className="campaign-copy">
-            <p className="eyebrow">Gaokao campaign</p>
-            <h3>Turning a cultural moment into an organic content idea.</h3>
-            <p>
-              Around China’s national university entrance exam, the team moved
-              away from paid boosting and focused on user-style posts. Exam
-              result sheets and post-exam self-reward made the creative
-              instantly recognisable to young audiences.
-            </p>
-            <p className="result-note">
-              <strong>Result:</strong> A standout shown post earned 7,959 likes
-              and 825 saves, while campaign content also drove strong sales
-              conversion.
-            </p>
-          </div>
-          <div className="image-pair">
-            {wuyuGallery.slice(2).map((image) => (
-              <figure key={image.src}>
-                <img src={image.src} alt={image.alt} />
-                <figcaption>
-                  <strong>{image.label}</strong>
-                  <span>{image.note}</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </div>
-
-        <div className="workflow">
-          <div className="workflow-heading">
-            <p className="eyebrow">Content workflow</p>
-            <h3>From trend insight to sales conversion.</h3>
-          </div>
-          <ol>
-            {contentWorkflow.map((item) => (
-              <li key={item.step}>
-                <span>{item.step}</span>
-                <div>
-                  <h4>{item.title}</h4>
-                  <p>{item.text}</p>
+          <div className="waterfall-grid">
+            {projectOverview.map((project) => (
+              <a
+                className={`work-card ${project.size}`}
+                href={project.href}
+                key={project.number}
+              >
+                {project.image ? (
+                  <img src={project.image} alt="" />
+                ) : (
+                  <div className="data-art" aria-hidden="true">
+                    {Array.from({ length: 18 }, (_, index) => (
+                      <i key={index} />
+                    ))}
+                  </div>
+                )}
+                <span className="work-overlay" />
+                <div className="work-card-top">
+                  <span>{project.number}</span>
+                  <span>{project.subtitle}</span>
                 </div>
-              </li>
+                <div className="work-card-copy">
+                  <h3>{project.title}</h3>
+                  <p>{project.description}</p>
+                  <span>View project ↘</span>
+                </div>
+              </a>
             ))}
-          </ol>
+          </div>
         </div>
       </section>
 
-      <section className="ukec-section section-shell" id="ukec">
-        <div className="ukec-panel">
-          <div>
-            <p className="eyebrow">02 · UKEC</p>
-            <h2>Turning offline conversations into audience insight.</h2>
+      <section className="metric-ribbon" aria-label="Selected results">
+        {highlights.map((item) => (
+          <div key={item.label}>
+            <strong>{item.value}</strong>
+            <span>{item.label}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className="case-study light-section" id="wuyu-forest">
+        <div className="section-shell">
+          <div className="case-opening">
+            <p className="section-index">04 / Case study 01</p>
+            <div>
+              <span>Wuyu Forest · Beauty & wellness</span>
+              <h2>Creating platform-native content for young audiences.</h2>
+            </div>
             <p>
-              My work combined student-focused social content with in-person
-              promotion in Coventry. Face-to-face conversations revealed
-              recurring questions about applications, visas, accommodation,
-              and student life — creating better inputs for future content.
+              Competition in beauty and wellness content was extremely intense.
+              The challenge was to communicate product benefits and promotions
+              clearly without making the content feel like stiff, repetitive
+              traditional advertising.
             </p>
           </div>
+
+          <div className="case-results">
+            {wuyuResults.map((result) => (
+              <div key={result.label}>
+                <strong>{result.value}</strong>
+                <span>{result.label}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="case-principle">
+            <span>Content principle</span>
+            <p>
+              Each piece first addressed a real problem, then introduced the
+              product as part of the solution.
+            </p>
+          </div>
+
+          <div className="campaign-heading">
+            <p className="section-index">618 shopping festival</p>
+            <div>
+              <h3>
+                Maintaining a platform-native feel in a high-intensity
+                promotional environment.
+              </h3>
+              <p>
+                We used realistic shopping scenarios to make the content feel
+                less like traditional advertising. After publishing, we
+                monitored comments, engagement and sales.
+              </p>
+            </div>
+          </div>
+
+          <div className="campaign-gallery">
+            {wuyuGallery.slice(0, 3).map((item) => (
+              <figure key={item.src}>
+                <img src={item.src} alt={item.alt} />
+                <figcaption>
+                  <span>{item.number}</span>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <p>{item.text}</p>
+                  </div>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+
+          <div className="campaign-heading gaokao-heading">
+            <p className="section-index">Gaokao campaign</p>
+            <div>
+              <h3>Turning a cultural moment into an organic content idea.</h3>
+              <p>
+                The team focused mainly on authentic user-generated posts,
+                moving away from paid boosting and returning to organic reach.
+                The creative linked a familiar exam result sheet with a
+                post-exam self-reward moment.
+              </p>
+            </div>
+          </div>
+
+          <div className="gaokao-grid">
+            {wuyuGallery.slice(3).map((item) => (
+              <figure key={item.src}>
+                <img src={item.src} alt={item.alt} />
+                <figcaption>
+                  <span>{item.number}</span>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <p>{item.text}</p>
+                  </div>
+                </figcaption>
+              </figure>
+            ))}
+            <blockquote>
+              “The strong creative idea and fresh angle attracted attention
+              while also converting well.”
+            </blockquote>
+          </div>
+
+          <div className="workflow">
+            <div className="workflow-intro">
+              <p className="section-index">Working method</p>
+              <h3>From trend insight to sales conversion.</h3>
+            </div>
+            <ol>
+              {contentWorkflow.map((item) => (
+                <li key={item.step}>
+                  <span>{item.step}</span>
+                  <div>
+                    <h4>{item.title}</h4>
+                    <p>{item.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section className="ukec-section" id="ukec">
+        <div className="section-shell">
+          <div className="ukec-opening">
+            <p className="section-index">05 / Case study 02</p>
+            <div>
+              <span>UKEC · UK student marketing</span>
+              <h2>Turning a short interaction into a useful conversation.</h2>
+            </div>
+            <p>
+              UKEC provides study-abroad and education services. My role
+              combined online promotion with local campus marketing in
+              Coventry. The challenge was to earn students’ attention,
+              understand what they were actually dealing with, and make the
+              next conversation more relevant.
+            </p>
+          </div>
+
           <div className="ukec-stats">
             <div>
               <strong>15+</strong>
@@ -286,90 +543,109 @@ export default function Home() {
               <span>students engaged in person</span>
             </div>
           </div>
-        </div>
-        <div className="ukec-steps">
-          <article>
-            <span>01</span>
-            <h3>Create a reason to stop</h3>
-            <p>
-              Useful student essentials and low-pressure activities opened the
-              conversation.
-            </p>
-          </article>
-          <article>
-            <span>02</span>
-            <h3>Listen for the real need</h3>
-            <p>
-              Questions and circumstances shaped a more relevant service
-              introduction.
-            </p>
-          </article>
-          <article>
-            <span>03</span>
-            <h3>Feed insight back into content</h3>
-            <p>
-              Recurring concerns became specific topics for future social
-              planning.
-            </p>
-          </article>
+
+          <div className="insight-cards">
+            {ukecCards.map((card, index) => (
+              <FlipCard
+                card={card}
+                isFlipped={flippedCards.includes(index)}
+                onFlip={() => toggleCard(index)}
+                key={card.number}
+              />
+            ))}
+          </div>
+
+          <div className="ukec-media">
+            <figure className="ukec-still">
+              <img
+                src="/portfolio/ukec/offer-content.jpg"
+                alt="Student-focused UKEC social content featuring university offers"
+              />
+              <figcaption>
+                <span>Online promotion</span>
+                <p>
+                  Student stories and offer-led content made the service feel
+                  specific and relevant.
+                </p>
+              </figcaption>
+            </figure>
+            <figure className="ukec-video">
+              <video
+                controls
+                muted
+                playsInline
+                preload="metadata"
+                aria-label="UKEC student marketing video"
+              >
+                <source
+                  src="/portfolio/ukec/student-content.mp4"
+                  type="video/mp4"
+                />
+                <source
+                  src="/portfolio/ukec/student-content.mov"
+                  type="video/quicktime"
+                />
+              </video>
+              <figcaption>
+                <span>Short-form content</span>
+                <p>
+                  The featured student and offer materials are shown with
+                  permission.
+                </p>
+              </figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
-      <section className="growth-section section-shell" id="growth-projects">
-        <div className="section-heading horizontal-heading">
-          <div>
-            <p className="eyebrow">03 · Other growth projects</p>
-            <h2>Fast formats, clear audience hooks.</h2>
+      <section className="growth-section light-section" id="growth">
+        <div className="section-shell">
+          <div className="growth-heading">
+            <p className="section-index">06 / Other growth projects</p>
+            <h2>Fast formats, distinct audience hooks.</h2>
           </div>
-        </div>
-        <div className="growth-grid">
-          <article className="growth-card large">
-            <span>Short-form video & livestreaming</span>
-            <h3>80+ videos. One livestream. 3,000+ viewers.</h3>
-            <p>
-              I planned and produced short-form content, then designed
-              livestream segments for a chrysanthemum tea brand — from a
-              three-minute wellbeing check to giveaways and karaoke for an
-              older-skewing audience.
-            </p>
-            <div className="mini-metrics">
-              <strong>5 viral posts</strong>
-              <span>30K+ combined views</span>
-            </div>
-          </article>
-          <article className="growth-card accent">
-            <span>Vintage fashion content</span>
-            <h3>2,000+ followers in one month.</h3>
-            <p>
-              Social content and community engagement for a vintage clothing
-              store sharpened my understanding of visual identity, young
-              consumers, and niche communities.
-            </p>
-          </article>
+          <div className="growth-list">
+            {growthProjects.map((project) => (
+              <article key={project.number}>
+                <span>{project.number}</span>
+                <div>
+                  <p>{project.kicker}</p>
+                  <h3>{project.title}</h3>
+                </div>
+                <div>
+                  <p>{project.text}</p>
+                  <p>{project.result}</p>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
       <section className="analytics-section" id="analytics">
         <div className="section-shell">
-          <div className="analytics-hero">
+          <div className="analytics-opening">
+            <p className="section-index">07 / Marketing analytics</p>
             <div>
-              <p className="eyebrow">Independent marketing analytics project</p>
+              <span>Independent project · DataCamp educational dataset</span>
               <h2>Email personalisation A/B test.</h2>
               <p>
-                A DataCamp educational dataset became a practical rollout
-                question: does personalised creative work, for whom, and what
-                should the marketing team do next?
+                Evaluating whether personalised email creative increases
+                conversion, identifying who benefits, and translating
+                statistical evidence into a rollout decision.
               </p>
             </div>
-            <div className="decision-card">
-              <span>Executive answer</span>
-              <strong>Do not launch personalisation to everyone.</strong>
-              <p>
-                The treatment performed strongly for users aged 0–30 and worse
-                for users over 30. The clearest action is a controlled,
-                targeted rollout.
-              </p>
-            </div>
+          </div>
+
+          <div className="decision-panel">
+            <span>Executive answer</span>
+            <h3>Do not launch personalisation to everyone.</h3>
+            <p>
+              The raw result is positive, but the treatment works strongly for
+              users aged 0–30 and performs materially worse for users over 30.
+              A targeted rollout to the younger segment is the clearest
+              commercial action.
+            </p>
           </div>
 
           <div className="analytics-metrics">
@@ -384,107 +660,95 @@ export default function Home() {
           <div className="analytics-grid">
             <div className="age-chart">
               <div className="chart-heading">
+                <span>Absolute conversion uplift by age</span>
                 <div>
-                  <p className="eyebrow">Segment effect</p>
-                  <h3>The average hid two opposite stories.</h3>
-                </div>
-                <div className="chart-key">
-                  <span>
-                    <i className="positive" /> Positive
-                  </span>
-                  <span>
-                    <i className="negative" /> Negative
-                  </span>
+                  <i /> Positive
+                  <i /> Negative
                 </div>
               </div>
               <div className="chart-body">
-                {ageSegments.map((row) => (
-                  <div className="chart-row" key={row.label}>
-                    <span>{row.label}</span>
+                {ageSegments.map((segment) => (
+                  <div className="chart-row" key={segment.label}>
+                    <span>{segment.label}</span>
                     <div className="bar-track">
-                      <div
-                        className={`bar ${row.uplift >= 0 ? "positive" : "negative"}`}
-                        style={{ width: `${Math.abs(row.uplift) * 2.2}%` }}
+                      <i
+                        className={segment.uplift > 0 ? "positive" : "negative"}
+                        style={{ width: `${Math.abs(segment.uplift) * 2.45}%` }}
                       />
                     </div>
-                    <strong className={row.uplift >= 0 ? "up" : "down"}>
-                      {row.uplift >= 0 ? "+" : ""}
-                      {row.uplift.toFixed(1)}pp
+                    <strong className={segment.uplift > 0 ? "up" : "down"}>
+                      {segment.uplift > 0 ? "+" : ""}
+                      {segment.uplift.toFixed(1)}pp
                     </strong>
                   </div>
                 ))}
               </div>
-              <p className="chart-note">
-                Absolute uplift in conversion rate by age segment. Subgroup
-                findings are exploratory because sample sizes are smaller.
+              <p>
+                The average result hid two opposite audience responses.
+                Subgroup findings remain exploratory because sample sizes are
+                smaller.
               </p>
             </div>
 
-            <div className="rollout-panel">
-              <p className="eyebrow">Commercial scenario</p>
-              <h3>What happens per 1,000 users?</h3>
-              <div className="scenario-list">
+            <div className="scenario-panel">
+              <span>Commercial decision scenario</span>
+              <div>
                 {rolloutScenarios.map((scenario) => (
-                  <div
+                  <article
                     className={scenario.recommended ? "recommended" : ""}
                     key={scenario.label}
                   >
                     <span>{scenario.label}</span>
                     <strong>{scenario.conversion}</strong>
                     <em>{scenario.impact}</em>
-                  </div>
+                  </article>
                 ))}
               </div>
               <p>
-                Using the control group’s age mix, targeted personalisation is
-                estimated to add 144 conversions per 1,000 users.
+                Using the control group’s age distribution, targeted
+                personalisation is estimated to add 144 conversions per 1,000
+                users.
               </p>
             </div>
           </div>
 
-          <div className="method-note">
+          <div className="method-line">
             <span>Method</span>
             <p>
-              User-level cleaning · allocation and balance checks ·
-              two-proportion z-tests · 95% confidence intervals · Holm
-              correction · rollout scenario modelling
+              User-level cleaning · allocation checks · two-proportion z-tests
+              · 95% confidence intervals · Holm correction · rollout scenario
+              modelling
             </p>
-            <small>
-              Independent analysis based on an educational dataset, not a
-              client campaign.
-            </small>
           </div>
         </div>
       </section>
 
-      <section className="contact-section section-shell" id="contact">
-        <div className="contact-card">
-          <p className="eyebrow">Thanks for joining me for coffee</p>
-          <h2>Let’s make content people want to spend time with.</h2>
-          <p>
-            If you’re looking for a marketer who can connect audience insight,
-            creative execution, and commercial goals, I’d love to continue the
-            conversation.
-          </p>
-          <div className="contact-actions">
-            <a className="button button-cream" href={`mailto:${profile.email}`}>
-              {profile.email} <span aria-hidden="true">↗</span>
-            </a>
-            <a className="button button-outline" href={`tel:${profile.phoneLink}`}>
-              {profile.phoneDisplay}
-            </a>
+      <section className="contact-section" id="contact">
+        <div className="section-shell">
+          <p className="section-index">08 / Contact</p>
+          <div className="contact-grid">
+            <h2>
+              Let’s make
+              <br />
+              something
+              <br />
+              worth noticing.
+            </h2>
+            <div>
+              <p>
+                Social media, content marketing and marketing roles in the UK.
+              </p>
+              <a href={`mailto:${profile.email}`}>{profile.email} ↗</a>
+              <a href={`tel:${profile.phoneLink}`}>{profile.phoneDisplay}</a>
+              <span>{profile.location}</span>
+            </div>
           </div>
-        </div>
-        <footer>
-          <div>
-            <strong>{profile.name}</strong>
+          <footer>
+            <span>{profile.name}</span>
             <span>{profile.role}</span>
-          </div>
-          <div>
-            <span>{profile.location}</span>
-            <span>© 2026 Hang Su</span>
-          </div>
-        </footer>
+            <span>© 2026</span>
+          </footer>
+        </div>
       </section>
     </main>
   );
